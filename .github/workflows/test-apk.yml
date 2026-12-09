@@ -2,6 +2,7 @@ name: test-apk
 
 # Fork only: builds a debug APK that installs next to the Play Store app
 # (applicationId suffix .test, label "LocalRock Test").
+# The ubuntu-24.04 runner ships the Android SDK (ANDROID_HOME); no setup step needed.
 on:
   push:
     branches: ['test-apk/**']
@@ -16,11 +17,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3.2.2
       - uses: gradle/actions/setup-gradle@v4.4.1
       - name: Side-by-side id and label
         run: |
           set -euo pipefail
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
           f=composeApp/build.gradle.kts
           sed -i 's/applicationId = "com.kodraliu.localrock"/applicationId = "com.kodraliu.localrock.test"/' "$f"
           sed -i "s/versionName = \"\\(.*\\)\"/versionName = \"\\1-test-${GITHUB_SHA::7}\"/" "$f"
