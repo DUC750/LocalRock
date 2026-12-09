@@ -1,0 +1,40 @@
+name: test-apk
+
+# Fork only: builds a debug APK that installs next to the Play Store app
+# (applicationId suffix .test, label "LocalRock Test").
+on:
+  push:
+    branches: ['test-apk/**']
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-java@v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3.2.2
+      - uses: gradle/actions/setup-gradle@v4.4.1
+      - name: Side-by-side id and label
+        run: |
+          set -euo pipefail
+          f=composeApp/build.gradle.kts
+          sed -i 's/applicationId = "com.kodraliu.localrock"/applicationId = "com.kodraliu.localrock.test"/' "$f"
+          sed -i "s/versionName = \"\\(.*\\)\"/versionName = \"\\1-test-${GITHUB_SHA::7}\"/" "$f"
+          grep -n 'applicationId\|versionName' "$f"
+          grep -q 'com.kodraliu.localrock.test' "$f"
+          for s in $(grep -rl '<string name="app_name"' composeApp/src/androidMain/res || true); do
+            sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">LocalRock Test</string>#' "$s"
+            grep -n 'app_name' "$s"
+          done
+      - name: Build debug APK
+        run: ./gradlew :composeApp:assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: localrock-test-apk
+          path: composeApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
